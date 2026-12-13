@@ -18,18 +18,20 @@ log = logging.getLogger("app")
 STATIC = Path(__file__).parent / "static"
 
 
-async def _db_init_until_ready() -> None:
-    """Keep trying to create tables until the database is reachable (never crashes the app)."""
-    while True:
-        if await asyncio.to_thread(init_db, 3, 3.0):
-            log.info("Database ready (%s)", engine.dialect.name)
-            return
+async def _start_database_and_escalation() -> None:
+    """Create tables (retrying until the DB is reachable), then run escalation."""
+    while not await asyncio.to_thread(init_db, 3, 3.0):
         log.error(
             "Database unreachable (host=%s). Check DATABASE_URL and Railway private networking. "
             "Retrying in 15s.",
             engine.url.host,
         )
         await asyncio.sleep(15)
+
+    log.info("Database ready (%s)", engine.dialect.name)
+
+    if settings.escalation_enabled:
+        await escalation_loop()
 
 
 @asynccontextmanager
@@ -44,14 +46,11 @@ async def lifespan(app: FastAPI):
     else:
         log.info("Database: %s at host %s", engine.dialect.name, engine.url.host)
 
-    db_task = asyncio.create_task(_db_init_until_ready())
-    esc_task = asyncio.create_task(escalation_loop()) if settings.escalation_enabled else None
+    task = asyncio.create_task(_start_database_and_escalation())
     yield
-    for task in (db_task, esc_task):
-        if task:
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
 
 
 app = FastAPI(title="Incident Response Automation", version="1.0.0", lifespan=lifespan)
