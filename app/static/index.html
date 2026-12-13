@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incident Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef1f3; --panel: #ffffff; --ink: #17232d; --muted: #5d6b77; --line: #d8dee3;
+    --sev1: #c62f2f; --sev2: #d9791f; --sev3: #2f6fb5; --sev4: #7a8791; --ok: #2e7d5b;
+    --accent: #17232d; --accent-ink: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #11181e; --panel: #1a232b; --ink: #e8edf1; --muted: #93a1ad; --line: #2c3842;
+      --sev1: #ef5b5b; --sev2: #f0a04b; --sev3: #6aa6e6; --sev4: #8d9aa5; --ok: #55c08f;
+      --accent: #e8edf1; --accent-ink: #11181e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.45; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 60px; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: var(--panel); padding: 7px 12px; border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, tr:focus-visible {
+    outline: 2px solid var(--sev3); outline-offset: 2px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); padding: 12px 14px; border-radius: 6px; }
+  .stat b { display: block; font-size: 26px; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .stat.sev1 { border-left-color: var(--sev1); } .stat.sev2 { border-left-color: var(--sev2); }
+  .stat.sev3 { border-left-color: var(--sev3); } .stat.ok { border-left-color: var(--ok); }
+  .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .layout { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 980px) { .layout.has-detail { grid-template-columns: 1.3fr 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody tr { cursor: pointer; } tbody tr:hover, tbody tr.sel { background: color-mix(in srgb, var(--line) 45%, transparent); }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+  .tag.sev1 { color: var(--sev1); } .tag.sev2 { color: var(--sev2); } .tag.sev3 { color: var(--sev3); } .tag.sev4 { color: var(--sev4); }
+  .tag.open { color: var(--sev1); } .tag.acknowledged { color: var(--sev2); } .tag.resolved { color: var(--ok); }
+  .detail { padding: 16px 18px; } .detail h2 { margin: 0 0 6px; font-size: 18px; }
+  .meta { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 16px; }
+  .timeline { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--line); }
+  .timeline li { padding: 0 0 12px 14px; position: relative; font-size: 14px; }
+  .timeline li::before { content: ""; position: absolute; left: -6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .timeline li.escalation::before, .timeline li.created::before { background: var(--sev1); }
+  .timeline li.resolve::before { background: var(--ok); } .timeline li.ack::before { background: var(--sev2); }
+  .timeline time { display: block; color: var(--muted); font-size: 12px; }
+  textarea, input[type=text], input[type=password], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); width: min(440px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog label { display: block; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .err { color: var(--sev1); font-size: 13px; min-height: 18px; }
+  @media (prefers-reduced-motion: no-preference) { tbody tr { transition: background .12s; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Incident Desk</h1>
+  <div class="bar" style="margin:0">
+    <select id="filter" aria-label="Filter incidents" style="width:auto">
+      <option value="active">Active incidents</option>
+      <option value="">All incidents</option>
+      <option value="resolved">Resolved</option>
+    </select>
+    <button id="newBtn" class="primary">Declare incident</button>
+    <button id="keyBtn">API key</button>
+  </div>
+</header>
+<main>
+  <section class="stats" id="stats" aria-live="polite"></section>
+  <div class="layout" id="layout">
+    <div class="panel scroll">
+      <table>
+        <thead><tr><th>ID</th><th>Severity</th><th>Status</th><th>Title</th><th>Service</th><th>Alerts</th><th>Opened</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="empty" class="empty" hidden>No incidents match this filter.</div>
+    </div>
+    <aside class="panel detail" id="detail" hidden></aside>
+  </div>
+</main>
+
+<dialog id="keyDlg">
+  <form method="dialog">
+    <h2 style="margin-top:0">API key</h2>
+    <label for="keyInput">Enter the API_KEY configured on the server. It is stored only in this browser.</label>
+    <input type="password" id="keyInput" autocomplete="off">
+    <div class="row"><button value="cancel">Cancel</button><button id="keySave" value="ok" class="primary">Save key</button></div>
+  </form>
+</dialog>
+
+<dialog id="newDlg">
+  <form method="dialog" id="newForm">
+    <h2 style="margin-top:0">Declare incident</h2>
+    <label for="nTitle">Title</label><input type="text" id="nTitle" required>
+    <label for="nSvc">Service</label><input type="text" id="nSvc" placeholder="e.g. checkout">
+    <label for="nSev">Severity</label>
+    <select id="nSev"><option value="sev1">SEV1 - critical</option><option value="sev2">SEV2 - high</option><option value="sev3" selected>SEV3 - medium</option><option value="sev4">SEV4 - low</option></select>
+    <label for="nDesc">Description</label><textarea id="nDesc" rows="3"></textarea>
+    <div class="err" id="nErr"></div>
+    <div class="row"><button value="cancel" formnovalidate>Cancel</button><button id="nSave" value="ok" class="primary">Declare incident</button></div>
+  </form>
+</dialog>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let selected = null, timer = null;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ago = (iso) => {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago";
+};
+const fmtMin = (v) => (v == null ? "n/a" : v < 60 ? v + " min" : (v / 60).toFixed(1) + " h");
+
+async function api(path, opts = {}) {
+  const key = localStorage.getItem("ir_key") || "";
+  const res = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", "X-API-Key": key, ...(opts.headers || {}) } });
+  if (res.status === 401) { $("#keyDlg").showModal(); throw new Error("Unauthorized"); }
+  if (!res.ok) { let m = res.statusText; try { m = (await res.json()).detail || m; } catch {} throw new Error(m); }
+  return res.json();
+}
+
+async function loadStats() {
+  const s = await api("/api/stats");
+  const o = s.open_by_severity;
+  $("#stats").innerHTML = `
+    <div class="stat sev1"><b>${o.sev1}</b><span>Open SEV1</span></div>
+    <div class="stat sev2"><b>${o.sev2}</b><span>Open SEV2</span></div>
+    <div class="stat sev3"><b>${o.sev3 + o.sev4}</b><span>Open SEV3 / SEV4</span></div>
+    <div class="stat"><b>${s.by_status.open}</b><span>Waiting for acknowledgement</span></div>
+    <div class="stat ok"><b>${fmtMin(s.mtta_minutes)}</b><span>Mean time to acknowledge</span></div>
+    <div class="stat ok"><b>${fmtMin(s.mttr_minutes)}</b><span>Mean time to resolve</span></div>`;
+}
+
+async function loadList() {
+  const f = $("#filter").value;
+  const list = await api("/api/incidents" + (f ? "?status=" + f : ""));
+  $("#rows").innerHTML = list.map((i) => `
+    <tr tabindex="0" data-id="${i.id}" class="${i.id === selected ? "sel" : ""}">
+      <td>#${i.id}</td><td><span class="tag ${i.severity}">${i.severity.toUpperCase()}</span></td>
+      <td><span class="tag ${i.status}">${i.status}</span></td><td>${esc(i.title)}</td>
+      <td>${esc(i.service)}</td><td>${i.alert_count}</td><td>${ago(i.created_at)}</td></tr>`).join("");
+  $("#empty").hidden = list.length > 0;
+}
+
+async function loadDetail() {
+  if (!selected) { $("#detail").hidden = true; $("#layout").classList.remove("has-detail"); return; }
+  const i = await api("/api/incidents/" + selected);
+  $("#layout").classList.add("has-detail"); $("#detail").hidden = false;
+  $("#detail").innerHTML = `
+    <h2>#${i.id} ${esc(i.title)}</h2>
+    <div class="meta"><span class="tag ${i.severity}">${i.severity.toUpperCase()}</span> <span class="tag ${i.status}">${i.status}</span>
+      &nbsp;${esc(i.service)} from ${esc(i.source)} &middot; assignee: ${esc(i.assignee || "nobody")} &middot; escalation level ${i.escalation_level}</div>
+    <p>${esc(i.description) || "<span class='meta'>No description.</span>"}</p>
+    <div class="actions">
+      <button data-act="ack" ${i.status !== "open" ? "disabled" : ""} class="primary">Acknowledge</button>
+      <button data-act="resolve" ${i.status === "resolved" ? "disabled" : ""}>Resolve</button>
+      <button data-act="assign">Assign</button>
+      <button data-act="playbook">Run playbooks</button>
+      <button data-act="close">Close panel</button>
+    </div>
+    <textarea id="noteText" rows="2" placeholder="Add a note to the timeline"></textarea>
+    <div class="actions"><button data-act="note">Add note</button></div>
+    <ul class="timeline">${i.events.slice().reverse().map((e) => `
+      <li class="${e.kind}"><time>${new Date(e.ts).toLocaleString()} &middot; ${e.kind}</time>${esc(e.message)}</li>`).join("")}</ul>`;
+}
+
+async function refresh() {
+  try { await Promise.all([loadStats(), loadList(), loadDetail()]); } catch (e) { console.warn(e.message); }
+}
+
+document.addEventListener("click", async (e) => {
+  const row = e.target.closest("tbody tr");
+  if (row) { selected = Number(row.dataset.id); return refresh(); }
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (!act) return;
+  const base = "/api/incidents/" + selected;
+  try {
+    if (act === "close") selected = null;
+    if (act === "ack") await api(base + "/ack", { method: "POST", body: JSON.stringify({ by: "dashboard" }) });
+    if (act === "resolve") await api(base + "/resolve", { method: "POST", body: JSON.stringify({ by: "dashboard" }) });
+    if (act === "playbook") await api(base + "/run-playbook", { method: "POST" });
+    if (act === "assign") { const who = prompt("Assign to:"); if (who) await api(base + "/assign", { method: "POST", body: JSON.stringify({ assignee: who }) }); }
+    if (act === "note") { const m = $("#noteText").value.trim(); if (m) await api(base + "/notes", { method: "POST", body: JSON.stringify({ message: m, author: "dashboard" }) }); }
+  } catch (err) { alert(err.message); }
+  refresh();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("tbody tr")) e.target.click(); });
+
+$("#filter").addEventListener("change", refresh);
+$("#keyBtn").onclick = () => { $("#keyInput").value = localStorage.getItem("ir_key") || ""; $("#keyDlg").showModal(); };
+$("#keySave").onclick = () => { localStorage.setItem("ir_key", $("#keyInput").value.trim()); setTimeout(refresh, 0); };
+$("#newBtn").onclick = () => { $("#nErr").textContent = ""; $("#newDlg").showModal(); };
+$("#nSave").onclick = async (e) => {
+  if (!$("#nTitle").value.trim()) return;
+  try {
+    const inc = await api("/api/incidents", { method: "POST", body: JSON.stringify({
+      title: $("#nTitle").value.trim(), service: $("#nSvc").value.trim() || "unknown",
+      severity: $("#nSev").value, description: $("#nDesc").value }) });
+    selected = inc.id; $("#newForm").reset(); refresh();
+  } catch (err) { e.preventDefault(); $("#nErr").textContent = err.message; }
+};
+
+if (!localStorage.getItem("ir_key")) $("#keyDlg").showModal();
+refresh(); timer = setInterval(refresh, 10000);
+</script>
+</body>
+</html>

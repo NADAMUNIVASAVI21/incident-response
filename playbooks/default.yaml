@@ -1,0 +1,55 @@
+# Playbooks run automatically when a NEW incident opens (or via POST /api/incidents/{id}/run-playbook).
+#
+# match (all given keys must match): severity, service (wildcards ok), source, title_contains
+# step types:
+#   notify       message
+#   note         message                      (adds a checklist/note to the timeline)
+#   http         method, url, json, headers, expect_status, timeout
+#   healthcheck  url, expect_status, retries, delay
+# Strings may use {id} {title} {severity} {service} {source} {status} {description}
+# and ${ENV_VARS}. Add `stop_on_failure: true` to a step to halt the playbook if it fails.
+playbooks:
+  - name: major-incident-protocol
+    description: Declares a major incident for every SEV1
+    match:
+      severity: [sev1]
+    steps:
+      - type: notify
+        message: "SEV1 DECLARED: #{id} {title} on {service}. Assign an incident commander now."
+      - type: note
+        message: "Checklist: 1) name incident commander 2) open comms channel 3) post status update every 15 min 4) schedule post-mortem."
+
+  - name: triage-checklist
+    description: Standard first-response checklist for SEV1 and SEV2
+    match:
+      severity: [sev1, sev2]
+    steps:
+      - type: note
+        message: "Triage: check recent deploys, dashboards and logs for {service}; roll back the last change if it correlates."
+
+  - name: web-service-healthcheck
+    description: Verifies the service health endpoint (enable and set SERVICE_HEALTH_URL)
+    enabled: false
+    match:
+      service: ["web*", "api*"]
+    steps:
+      - type: healthcheck
+        url: "${SERVICE_HEALTH_URL}"
+        expect_status: [200]
+        retries: 3
+        delay: 3
+
+  - name: auto-restart-via-webhook
+    description: Calls a restart hook for memory/crash alerts (enable and set RESTART_HOOK_URL)
+    enabled: false
+    match:
+      title_contains: ["oom", "crashloop", "out of memory"]
+    steps:
+      - type: http
+        method: POST
+        url: "${RESTART_HOOK_URL}"
+        json:
+          reason: "Auto-remediation for incident #{id}: {title}"
+        stop_on_failure: true
+      - type: notify
+        message: "Restart hook triggered for incident #{id}"
