@@ -21,6 +21,13 @@ STATIC = Path(__file__).parent / "static"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
+    if engine.dialect.name == "sqlite":
+        log.warning(
+            "Using SQLite (DATABASE_URL is empty or not set). Data is lost on every redeploy "
+            "on hosts like Railway - set DATABASE_URL to your PostgreSQL connection string."
+        )
+    else:
+        log.info("Connected to %s database", engine.dialect.name)
     if settings.api_key == "change-me":
         log.warning("API_KEY is still the default 'change-me' - set a real secret before going live!")
     task = asyncio.create_task(escalation_loop()) if settings.escalation_enabled else None
