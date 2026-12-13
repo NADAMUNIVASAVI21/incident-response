@@ -1,3 +1,6 @@
+import logging
+import time
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
@@ -28,3 +31,20 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+log = logging.getLogger("database")
+
+
+def init_db(retries: int = 1, delay: float = 3.0) -> bool:
+    """Create tables. Returns False (instead of crashing) if the database is unreachable."""
+    for attempt in range(1, retries + 1):
+        try:
+            Base.metadata.create_all(engine)
+            return True
+        except Exception as exc:
+            first_line = (str(exc).splitlines() or [""])[0]
+            log.error("Database init failed (attempt %s/%s): %s", attempt, retries, first_line)
+            if attempt < retries:
+                time.sleep(delay)
+    return False
